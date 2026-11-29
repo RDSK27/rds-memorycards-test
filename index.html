@@ -409,7 +409,7 @@ if('serviceWorker' in navigator){
           <button class="start-btn rank-btn" ontouchend="event.stopPropagation();" onclick="showRanking()" aria-label="Ranking"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#333333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 13.5v7.5M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 4H4v2a3 3 0 0 0 3 3M17 4h3v2a3 3 0 0 1-3 3"/></svg></button>
         </div>
       </div>
-  <div class="app-ver" style="margin-top:6px;padding-top:0;">v47</div>
+  <div class="app-ver" style="margin-top:6px;padding-top:0;">v48</div>
   <div id="user-name-bar" style="margin-top:8px;">
     <div style="display:flex;width:200px;gap:0;margin:0 auto;">
       <input id="user-ini-input" type="text" maxlength="3" placeholder="INI"
@@ -2757,7 +2757,7 @@ function end(d){
    - La carta nueva la pone el juego: la misma cadena (set.c) para todos los equipos.
    - Cada turno: TODO el equipo ve la cadena repartida carta a carta (DEAL_MS de la app) con la ultima marcada como NUEVA; se ve junta
      TOGETHER_MS y se tapa en todos. Solo entonces se sabe a quien le toca (marco + pitido): repite la cadena con el teclado de la app
-     (numero y palo, en cualquier orden), con LIMIT_MS por carta. Sus companeros ven en que carta va (puntos), no lo que marca.
+     (numero y palo, en cualquier orden), sin limite de tiempo (29-nov; antes LIMIT_MS por carta). Sus companeros ven en que carta va (puntos), no lo que marca.
    - Acierta toda la cadena -> todos la vuelven a ver con otra carta nueva y le toca a otro (turnos justos). Fallo o tiempo agotado =
      el equipo se queda con la cadena completada (nucleo: endless). La cadena empieza con START cartas (como la app).
    - Normal = la baraja elegida (francesa/espanola); Extremo = como el x2 de la app: solo numeros (1-7) de las DOS barajas (8 palos).
@@ -2766,6 +2766,7 @@ function end(d){
 var START=2;
 (function(){ var s=document.createElement('style'); s.textContent=
   '.mcx{flex:1;min-height:0;display:flex;flex-direction:column;background:#000;border-radius:8px;overflow:hidden;}'
+ +'.mcx.dim .mc-felt,.mcx.dim .mc-ind,.mcx.dim .mcx-msg{opacity:.4;filter:grayscale(.5);}'   /* 29-nov (Roberto): la pantalla de quien no juega, atenuada */
  +'.mcx .mc-ind{flex:none;}'
  +'.mcx-msg{flex:none;height:28px;display:flex;align-items:center;justify-content:center;font:900 12px Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#fff;background:#0a3a22;}'
  +'.mcx-msg.me{background:#b03020;}.mcx-msg.out{background:#333;color:#e84030;}'
@@ -2836,13 +2837,13 @@ window.MPA={
   idle:function(stage,ctx){
     if(idleSt && idleSt.stop) idleSt.stop();
     var L=lenOf(ctx.step), who=(ctx.names||{})[ctx.act]||'?';
-    if(!ctx.playing){ frame(stage,ctx,0,'Preparados'); idleSt=null; return; }
-    if(ctx.out){ var F0=frame(stage,ctx,0,'Fallo: os quedáis con '+MPA.shown(ctx.step)+' cartas','out','<div class="mcx-wait"><b>Esperando a los demás equipos</b></div>'); idleSt=null; return; }
+    if(!ctx.playing){ frame(stage,ctx,0,'Preparados').root.classList.add('dim'); idleSt=null; return; }
+    if(ctx.out){ var F0=frame(stage,ctx,0,'Fallo: os quedáis con '+MPA.shown(ctx.step)+' cartas','out','<div class="mcx-wait"><b>Esperando a los demás equipos</b></div>'); F0.root.classList.add('dim'); idleSt=null; return; }
     if(ctx.fin){ frame(stage,ctx,0,'Terminado'); idleSt=null; return; }
     var F=frame(stage,ctx,L,'Memorizad','', '<div class="mcx-wait"><b>Atentos: cualquiera puede responder</b></div>');
     idleSt={F:F, L:L, step:ctx.step, hidden:false};
     var me=idleSt;
-    me.stop=deal(F,L,function(){ me.hidden=true; F.set('m',who+' responde',''); var w=F.root.querySelector('.mcx-wait'); if(w) w.outerHTML=waitHTML(who+' está respondiendo', me.n||0, L); });
+    me.stop=deal(F,L,function(){ me.hidden=true; F.root.classList.add('dim'); F.set('m',who+' responde',''); var w=F.root.querySelector('.mcx-wait'); if(w) w.outerHTML=waitHTML(who+' está respondiendo', me.n||0, L); });
   },
   idleUpd:function(stage,ctx){
     var me=idleSt; if(!me || me.step!==ctx.step || !ctx.pg || ctx.pg.s!==ctx.step) return;
@@ -2868,8 +2869,8 @@ window.MPA={
       F.set('m','Te toca: repite la cadena','me'); P.classList.remove('locked');
       tPrev=performance.now(); next();
     });
-    function next(){ F.set('c',(cur+1)+' / '+L); var c=F.cell(cur); if(c && c.firstChild) c.firstChild.classList.add('cur'); cdEnd=performance.now()+LIMIT_MS; tick(); clearInterval(cdIv); cdIv=setInterval(tick,100); }
-    function tick(){ var left=Math.max(0,Math.ceil((cdEnd-performance.now())/1000)); F.set('t',String(left), left<=1?'warn':''); if(performance.now()>=cdEnd) end(false,'Tiempo agotado en la carta '+(cur+1)); }
+    function next(){ F.set('c',(cur+1)+' / '+L); var c=F.cell(cur); if(c && c.firstChild) c.firstChild.classList.add('cur'); if(!cdEnd){ cdEnd=performance.now(); tick(); cdIv=setInterval(tick,100); } }   /* 29-nov (Roberto): SIN limite de tiempo por carta; el reloj solo cuenta lo que se tarda */
+    function tick(){ F.set('t',((performance.now()-cdEnd)/1000).toFixed(1).replace('.',','),''); }
     function sel(){ var b=P.querySelectorAll('.mc-vbtn'), i; for(i=0;i<b.length;i++) b[i].classList.toggle('sel',+b[i].getAttribute('data-pv')===pv); b=P.querySelectorAll('.mc-sbtn'); for(i=0;i<b.length;i++) b[i].classList.toggle('sel',+b[i].getAttribute('data-ps')===ps); }
     function end(ok,msg){
       if(fin) return; fin=true; clearInterval(cdIv); P.classList.add('locked');
