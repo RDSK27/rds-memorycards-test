@@ -1,5 +1,5 @@
 /* RDS Memory Cards - Service Worker */
-var CACHE = 'memorycards-v56';
+var CACHE = 'memorycards-v57';
 var ASSETS = [
   './',
   './index.html',
